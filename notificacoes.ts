@@ -1,0 +1,136 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
+
+const CHAVE_ATIVAS = "@medhora_notificacoes_ativas";
+const CHAVE_IDS = "@medhora_notificacoes_ids";
+const CHAVE_MEDICAMENTOS = "@medhora_medicamentos";
+
+type Medicamento = {
+  id?: string;
+  nome: string;
+  dosagem: string;
+  horario: string;
+  frequencia?: string;
+  diasSelecionados?: string[];
+};
+
+const DIAS = [
+  "Domingo",
+  "Segunda",
+  "Terça",
+  "Quarta",
+  "Quinta",
+  "Sexta",
+  "Sábado",
+];
+
+export async function notificacoesAtivas(): Promise<boolean> {
+  return (await AsyncStorage.getItem(CHAVE_ATIVAS)) !== "false";
+}
+
+async function cancelarLembretesMedHora() {
+  const dados = await AsyncStorage.getItem(CHAVE_IDS);
+  const ids: string[] = dados ? JSON.parse(dados) : [];
+  for (const id of ids) {
+    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  }
+  await AsyncStorage.setItem(CHAVE_IDS, "[]");
+}
+
+export async function sincronizarLembretes(
+  medicamentos?: Medicamento[],
+): Promise<boolean> {
+  await cancelarLembretesMedHora();
+  if (!(await notificacoesAtivas())) return true;
+
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("medhora-lembretes", {
+      name: "Lembretes de medicamentos",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  }
+
+  let permissao = await Notifications.getPermissionsAsync();
+  if (!permissao.granted)
+    permissao = await Notifications.requestPermissionsAsync();
+  if (!permissao.granted) return false;
+
+  const lista: Medicamento[] =
+    medicamentos ??
+    JSON.parse((await AsyncStorage.getItem(CHAVE_MEDICAMENTOS)) || "[]");
+  const novosIds: string[] = [];
+  try {
+    for (const medicamento of lista) {
+      const [hora, minuto] = medicamento.horario.split(":").map(Number);
+      if (
+        !Number.isInteger(hora) ||
+        !Number.isInteger(minuto) ||
+        hora < 0 ||
+        hora > 23 ||
+        minuto < 0 ||
+        minuto > 59
+      )
+        continue;
+
+      const conteudo = {
+        title: "💊 Hora do medicamento",
+        body: `${medicamento.nome} — ${medicamento.dosagem}`,
+        sound: "default" as const,
+        ...(Platform.OS === "android"
+          ? { channelId: "medhora-lembretes" }
+          : {}),
+      };
+
+      if (medicamento.frequencia === "Dias específicos") {
+        for (const dia of medicamento.diasSelecionados || []) {
+          const indice = DIAS.indexOf(dia);
+          if (indice < 0) continue;
+          novosIds.push(
+            await Notifications.scheduleNotificationAsync({
+              content: conteudo,
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+                weekday: indice + 1,
+                hour: hora,
+                minute: minuto,
+              },
+            }),
+          );
+        }
+      } else {
+        novosIds.push(
+          await Notifications.scheduleNotificationAsync({
+            content: conteudo,
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DAILY,
+              hour: hora,
+              minute: minuto,
+            },
+          }),
+        );
+      }
+    }
+    await AsyncStorage.setItem(CHAVE_IDS, JSON.stringify(novosIds));
+
+    const agendadas = await Notifications.getAllScheduledNotificationsAsync();
+
+    console.log("🔔 Lembretes criados:", novosIds.length);
+    console.log("🔔 Notificações agendadas:", agendadas.length);
+    console.log("🔔 Detalhes:", JSON.stringify(agendadas, null, 2));
+
+    return true;
+  } catch (erro) {
+    for (const id of novosIds)
+      await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+    await AsyncStorage.setItem(CHAVE_IDS, "[]");
+    throw erro;
+  }
+}
+
+export async function definirNotificacoesAtivas(
+  ativas: boolean,
+): Promise<boolean> {
+  await AsyncStorage.setItem(CHAVE_ATIVAS, String(ativas));
+  return sincronizarLembretes();
+}

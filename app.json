@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "MedHora",
+    "slug": "MedHora",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/medhora.png",
+    "scheme": "medhora",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "android": {
+      "permissions": ["SCHEDULE_EXACT_ALARM"],
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/medhora.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.jcorreiacarvalho.MedHora"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#D8D3CC",
+          "image": "./assets/images/medhora.png",
+          "imageWidth": 76
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bb89e84a-1314-4ac4-9f3d-9d7ce516468c"
+      }
+    }
+  }
+}
