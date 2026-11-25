@@ -151,6 +151,13 @@ export default function HomeScreen() {
         >
           <Text style={styles.cadastrarTexto}>Cadastrar medicamento</Text>
         </Pressable>
+        <View style={styles.listaCabecalho}>
+          <Text style={styles.listaTitulo}>Medicamentos de hoje</Text>
+
+          <Text style={styles.listaContador}>
+            {medicamentosDeHoje.length} medicamentos
+          </Text>
+        </View>
       </View>
 
       <ScrollView
