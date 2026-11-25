@@ -43,6 +43,7 @@ export default function HistoryScreen() {
   );
   const [dataParaExcluir, setDataParaExcluir] = useState<string | null>(null);
   const [excluindo, setExcluindo] = useState(false);
+  const [alturaLista, setAlturaLista] = useState(0);
 
   const excluirHistorico = async (data: string) => {
     if (excluindo) return;
@@ -127,6 +128,7 @@ export default function HistoryScreen() {
 
       <ScrollView
         style={styles.lista}
+        onLayout={(event) => setAlturaLista(event.nativeEvent.layout.height)}
         contentContainerStyle={styles.listaConteudo}
         showsVerticalScrollIndicator={false}
       >
@@ -136,7 +138,10 @@ export default function HistoryScreen() {
           </Text>
         ) : (
           diasComRegistros.map((dia) => (
-            <View key={dia.data} style={styles.card}>
+            <View
+              key={dia.data}
+              style={[styles.card, { minHeight: Math.max(0, alturaLista - 20) }]}
+            >
               <View style={styles.cabecalhoDia}>
                 <View style={styles.dataGrupo}>
                   <Text style={styles.iconeData}>▦</Text>
@@ -262,12 +267,14 @@ const styles = StyleSheet.create({
 
   lista: {
     flex: 1,
-    paddingHorizontal: 16,
+    minHeight: 0,
+    paddingHorizontal: 10,
+    marginBottom: 8,
   },
 
   listaConteudo: {
     paddingTop: 12,
-    paddingBottom: 90,
+    paddingBottom: 8,
   },
 
   espacoFinal: {
@@ -380,6 +387,7 @@ const styles = StyleSheet.create({
   },
   excluirDia: {
     alignSelf: "flex-end",
+    marginTop: "auto",
     paddingVertical: 6,
     paddingLeft: 12,
   },

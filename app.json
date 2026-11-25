@@ -30,7 +30,7 @@
         {
           "backgroundColor": "#D8D3CC",
           "image": "./assets/images/medhora.png",
-          "imageWidth": 76
+          "imageWidth": 150
         }
       ],
       "@react-native-community/datetimepicker",
