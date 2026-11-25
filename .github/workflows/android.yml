@@ -27,6 +27,8 @@ jobs:
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
 
       - name: Instalar dependências
         run: npm ci --legacy-peer-deps
@@ -37,12 +39,12 @@ jobs:
       - name: Permissão Gradle
         run: chmod +x android/gradlew
 
-      - name: Gerar APK
+      - name: Gerar APK Release
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleRelease
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
-          name: MedHora-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: MedHora-Release
+          path: android/app/build/outputs/apk/release/app-release.apk
