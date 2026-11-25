@@ -704,7 +704,7 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_600SemiBold",
   flex: 1,
   backgroundColor: "transparent",
-  paddingHorizontal: 20,
+  paddingHorizontal: 10,
   paddingTop: 12,
 },
 

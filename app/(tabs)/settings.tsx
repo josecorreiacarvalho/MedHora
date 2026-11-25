@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   },
 
   conteudoInterno: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingTop: 12,
     paddingBottom: 90,
   },

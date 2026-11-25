@@ -1,15 +1,15 @@
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  Pressable,
-  Modal,
-} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 type DiaHistorico = { data: string; medicamentos: string[] };
 type MedicamentoSalvo = {
@@ -140,7 +140,10 @@ export default function HistoryScreen() {
           diasComRegistros.map((dia) => (
             <View
               key={dia.data}
-              style={[styles.card, { minHeight: Math.max(0, alturaLista - 20) }]}
+              style={[
+                styles.card,
+                { minHeight: Math.max(0, alturaLista - 20) },
+              ]}
             >
               <View style={styles.cabecalhoDia}>
                 <View style={styles.dataGrupo}>
@@ -298,7 +301,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor:"#BBF7D0",
+    borderColor: "#BBF7D0",
   },
 
   cabecalhoDia: {

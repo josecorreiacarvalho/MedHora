@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   },
 
   topo: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingTop: 35,
   },
 
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   lista: {
     flex: 1,
     minHeight: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     marginTop: 12,
   },
 

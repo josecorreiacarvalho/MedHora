@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "transparent",
     paddingTop: 35,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
   },
   title: {
     fontFamily: "Poppins_700Bold",
