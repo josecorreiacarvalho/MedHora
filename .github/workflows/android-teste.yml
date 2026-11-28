@@ -1,0 +1,51 @@
+name: Gerar APK MedHora Teste
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      MEDHORA_TESTE: "1"
+      CI: "1"
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Instalar dependências
+        run: npm ci --legacy-peer-deps
+
+      - name: Gerar projeto Android
+        run: npx expo prebuild --platform android --clean
+
+      - name: Permissão Gradle
+        run: chmod +x android/gradlew
+
+      - name: Gerar APK Release
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedHora-Teste
+          path: android/app/build/outputs/apk/release/app-release.apk
