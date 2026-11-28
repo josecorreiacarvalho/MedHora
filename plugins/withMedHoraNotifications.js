@@ -30,20 +30,40 @@ module.exports = function withMedHoraNotifications(config) {
 
       let codigo = fs.readFileSync(arquivo, "utf8");
 
-      const marcador = "// MEDHORA_NOTIFICATIONS_PATCH";
+      const marcador = "// MEDHORA_NOTIFICATIONS_PATCH_V2";
 
       if (codigo.includes(marcador)) {
         return config;
       }
 
+      // Remove a versão anterior do plugin, caso esteja aplicada.
+      if (codigo.includes("// MEDHORA_NOTIFICATIONS_PATCH")) {
+        codigo = codigo.replace(
+          /      \/\/ MEDHORA_NOTIFICATIONS_PATCH\r?\n      if \(!medHoraMedicamentoTomado\(identifier\)\) \{\r?\n        NotificationsService\.receive\(context, Notification\(notificationRequest\)\)\r?\n      \}/,
+          "      NotificationsService.receive(context, Notification(notificationRequest))"
+        );
+
+        codigo = codigo.replace(
+          /  private fun medHoraMedicamentoTomado\(identifier: String\): Boolean \{[\s\S]*?(?=  private fun setupAlarm\()/,
+          ""
+        );
+      }
+
       const original = `      NotificationsService.receive(context, Notification(notificationRequest))
       NotificationsService.schedule(context, notificationRequest)`;
 
-      const substituicao = `      // MEDHORA_NOTIFICATIONS_PATCH
+      const substituicao = `      // MEDHORA_NOTIFICATIONS_PATCH_V2
+      Log.i("MedHora", "Disparo recebido pelo plugin V2")
+
       if (!medHoraMedicamentoTomado(identifier)) {
+        Log.i("MedHora", "Notificacao liberada")
         NotificationsService.receive(context, Notification(notificationRequest))
+      } else {
+        Log.i("MedHora", "Notificacao bloqueada: medicamento tomado")
       }
-      NotificationsService.schedule(context, notificationRequest)`;
+
+      NotificationsService.schedule(context, notificationRequest)
+      Log.i("MedHora", "Solicitado reagendamento da notificacao")`;
 
       if (!codigo.includes(original)) {
         throw new Error(
@@ -55,7 +75,11 @@ module.exports = function withMedHoraNotifications(config) {
 
       const funcao = `
   private fun medHoraMedicamentoTomado(identifier: String): Boolean {
+
+    Log.i("MedHora", "Iniciando verificacao do medicamento")
+
     if (!identifier.startsWith("medhora:")) {
+      Log.w("MedHora", "Identificador sem prefixo medhora")
       return false
     }
 
@@ -63,6 +87,7 @@ module.exports = function withMedHoraNotifications(config) {
       val partes = identifier.split(":", limit = 3)
 
       if (partes.size != 3) {
+        Log.w("MedHora", "Formato do identificador invalido")
         return false
       }
 
@@ -76,11 +101,23 @@ module.exports = function withMedHoraNotifications(config) {
       val dataHoje = formato.format(java.util.Date())
       val chave = "@medhora_tomados_" + dataHoje
 
+      Log.i("MedHora", "Chave consultada: " + chave)
+
       val arquivoBanco = context.getDatabasePath("RKStorage")
 
+      Log.i("MedHora", "Banco esperado: RKStorage")
+
       if (!arquivoBanco.exists()) {
+        Log.w("MedHora", "Banco RKStorage nao encontrado")
+        Log.i(
+          "MedHora",
+          "Bancos disponiveis: " +
+          context.databaseList().joinToString(", ")
+        )
         return false
       }
+
+      Log.i("MedHora", "Banco RKStorage encontrado")
 
       android.database.sqlite.SQLiteDatabase.openDatabase(
         arquivoBanco.absolutePath,
@@ -88,31 +125,44 @@ module.exports = function withMedHoraNotifications(config) {
         android.database.sqlite.SQLiteDatabase.OPEN_READONLY
       ).use { banco ->
 
+        Log.i("MedHora", "Banco aberto com sucesso")
+
         banco.rawQuery(
           "SELECT value FROM catalystLocalStorage WHERE key = ?",
           arrayOf(chave)
         ).use { cursor ->
 
           if (!cursor.moveToFirst()) {
+            Log.w("MedHora", "Chave da data nao encontrada")
             return false
           }
 
+          Log.i("MedHora", "Chave da data encontrada")
+
           val tomados = org.json.JSONArray(cursor.getString(0))
+
+          Log.i(
+            "MedHora",
+            "Quantidade de registros tomados: " + tomados.length()
+          )
 
           for (i in 0 until tomados.length()) {
             if (tomados.optString(i) == medicamentoId) {
+              Log.i("MedHora", "Medicamento encontrado na lista")
               return true
             }
           }
         }
       }
 
+      Log.w("MedHora", "Medicamento nao encontrado na lista")
+
       false
 
     } catch (e: Exception) {
-      Log.w(
+      Log.e(
         "MedHora",
-        "Não foi possível verificar o medicamento tomado.",
+        "Erro ao verificar medicamento tomado",
         e
       )
 
@@ -138,7 +188,7 @@ module.exports = function withMedHoraNotifications(config) {
       fs.writeFileSync(arquivo, codigo, "utf8");
 
       console.log(
-        "MedHora: plugin de controle de notificações aplicado."
+        "MedHora: plugin de diagnostico V2 aplicado."
       );
 
       return config;
