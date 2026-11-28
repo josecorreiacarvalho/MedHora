@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Modal,
@@ -32,6 +32,7 @@ type Medicamento = {
 };
 
 export default function MedicationsScreen() {
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [nome, setNome] = useState("");
   const [dosagem, setDosagem] = useState("");
   const [horario, setHorario] = useState("");
@@ -79,11 +80,14 @@ export default function MedicationsScreen() {
       <View style={styles.tela}>
         <Text style={styles.title}>💊 Meus Medicamentos</Text>
         <ScrollView
+          ref={scrollRef}
           style={styles.container}
           contentContainerStyle={{ paddingBottom: 90 }}
         >
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Cadastrar medicamento</Text>
+            <Text style={styles.cardTitle}>
+              {indiceEdicao !== null ? "Editar medicamento" : "Cadastrar medicamento"}
+            </Text>
             <Text style={styles.inputLabel}>Nome do medicamento</Text>
 
             <TextInput
@@ -253,8 +257,26 @@ export default function MedicationsScreen() {
                 setIndiceEdicao(null);
               }}
             >
-              <Text style={styles.saveButtonText}>💾 Salvar medicamento</Text>
+              <Text style={styles.saveButtonText}>
+                {indiceEdicao !== null ? "💾 Salvar alterações" : "💾 Salvar medicamento"}
+              </Text>
             </Pressable>
+
+            {indiceEdicao !== null && (
+              <Pressable
+                style={styles.editButton}
+                onPress={() => {
+                  setNome("");
+                  setDosagem("");
+                  setHorario("");
+                  setFrequencia("Diariamente");
+                  setDiasSelecionados([]);
+                  setIndiceEdicao(null);
+                }}
+              >
+                <Text style={styles.editButtonText}>Cancelar edição</Text>
+              </Pressable>
+            )}
 
             <Text style={styles.description}>
               Aqui você poderá cadastrar seus medicamentos, dosagens e horários.
@@ -320,6 +342,7 @@ export default function MedicationsScreen() {
                         setFrequencia(medicamento.frequencia || "Diariamente");
                         setDiasSelecionados(medicamento.diasSelecionados || []);
                         setIndiceEdicao(index);
+                        scrollRef.current?.scrollTo({ y: 0, animated: true });
                       }}
                     >
                       <Text style={styles.medicamentoEditarTexto}>✏️</Text>
@@ -527,6 +550,16 @@ export default function MedicationsScreen() {
                   );
 
                   setMedicamentos(listaAtualizada);
+                  if (indiceEdicao === indiceExclusao) {
+                    setNome("");
+                    setDosagem("");
+                    setHorario("");
+                    setFrequencia("Diariamente");
+                    setDiasSelecionados([]);
+                    setIndiceEdicao(null);
+                  } else if (indiceEdicao !== null && indiceEdicao > indiceExclusao) {
+                    setIndiceEdicao(indiceEdicao - 1);
+                  }
                   try {
                     await sincronizarLembretes(listaAtualizada);
                   } catch {
