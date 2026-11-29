@@ -19,12 +19,12 @@ module.exports = function withMedHoraNotifications(config) {
         "notifications",
         "service",
         "delegates",
-        "ExpoSchedulingDelegate.kt"
+        "ExpoSchedulingDelegate.kt",
       );
 
       if (!fs.existsSync(arquivo)) {
         throw new Error(
-          "MedHora: arquivo ExpoSchedulingDelegate.kt não encontrado."
+          "MedHora: arquivo ExpoSchedulingDelegate.kt não encontrado.",
         );
       }
 
@@ -32,7 +32,13 @@ module.exports = function withMedHoraNotifications(config) {
 
       const marcador = "// MEDHORA_NOTIFICATIONS_PATCH_V2";
 
+      if (codigo.includes("// MEDHORA_NOTIFICATIONS_PATCH_V3")) {
+        return config;
+      }
+
       if (codigo.includes(marcador)) {
+        fs.writeFileSync(arquivo, aplicarReforcoV3(codigo), "utf8");
+
         return config;
       }
 
@@ -40,12 +46,12 @@ module.exports = function withMedHoraNotifications(config) {
       if (codigo.includes("// MEDHORA_NOTIFICATIONS_PATCH")) {
         codigo = codigo.replace(
           /      \/\/ MEDHORA_NOTIFICATIONS_PATCH\r?\n      if \(!medHoraMedicamentoTomado\(identifier\)\) \{\r?\n        NotificationsService\.receive\(context, Notification\(notificationRequest\)\)\r?\n      \}/,
-          "      NotificationsService.receive(context, Notification(notificationRequest))"
+          "      NotificationsService.receive(context, Notification(notificationRequest))",
         );
 
         codigo = codigo.replace(
           /  private fun medHoraMedicamentoTomado\(identifier: String\): Boolean \{[\s\S]*?(?=  private fun setupAlarm\()/,
-          ""
+          "",
         );
       }
 
@@ -67,7 +73,7 @@ module.exports = function withMedHoraNotifications(config) {
 
       if (!codigo.includes(original)) {
         throw new Error(
-          "MedHora: trecho de disparo das notificações não encontrado."
+          "MedHora: trecho de disparo das notificações não encontrado.",
         );
       }
 
@@ -175,23 +181,211 @@ module.exports = function withMedHoraNotifications(config) {
       const pontoInsercao = "  private fun setupAlarm(";
 
       if (!codigo.includes(pontoInsercao)) {
-        throw new Error(
-          "MedHora: ponto de inserção não encontrado."
-        );
+        throw new Error("MedHora: ponto de inserção não encontrado.");
       }
 
-      codigo = codigo.replace(
-        pontoInsercao,
-        funcao + pontoInsercao
-      );
+      codigo = codigo.replace(pontoInsercao, funcao + pontoInsercao);
 
-      fs.writeFileSync(arquivo, codigo, "utf8");
+      fs.writeFileSync(arquivo, aplicarReforcoV3(codigo), "utf8");
 
-      console.log(
-        "MedHora: plugin de diagnostico V2 aplicado."
-      );
+      console.log("MedHora: plugin de diagnostico V2 aplicado.");
 
       return config;
     },
   ]);
 };
+function aplicarReforcoV3(codigo) {
+  const marcadorV3 = "// MEDHORA_NOTIFICATIONS_PATCH_V3";
+
+  if (codigo.includes(marcadorV3)) {
+    return codigo;
+  }
+
+  const original =
+    '  override fun triggerNotification(identifier: String) {';
+
+  const substituicao = `  override fun triggerNotification(identifier: String) {
+    // MEDHORA_NOTIFICATIONS_PATCH_V3
+
+    if (identifier.startsWith("medhora-reforco:")) {
+      medHoraDispararReforco(identifier)
+      return
+    }
+`;
+
+  if (!codigo.includes(original)) {
+    throw new Error(
+      "MedHora V3: disparo nativo nao encontrado."
+    );
+  }
+
+  codigo = codigo.replace(original, substituicao);
+
+  const recebimento =
+    '        NotificationsService.receive(context, Notification(notificationRequest))';
+
+  if (!codigo.includes(recebimento)) {
+    throw new Error(
+      "MedHora V3: recebimento nao encontrado."
+    );
+  }
+
+  codigo = codigo.replace(
+    recebimento,
+    recebimento + `
+        medHoraProgramarReforco(identifier)`
+  );
+
+  const funcoes = `
+  private fun medHoraLerConfiguracao(chave: String): String? {
+    return try {
+      val arquivoBanco = context.getDatabasePath("RKStorage")
+
+      if (!arquivoBanco.exists()) return null
+
+      android.database.sqlite.SQLiteDatabase.openDatabase(
+        arquivoBanco.absolutePath,
+        null,
+        android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+      ).use { banco ->
+        banco.rawQuery(
+          "SELECT value FROM catalystLocalStorage WHERE key = ?",
+          arrayOf(chave)
+        ).use { cursor ->
+          if (cursor.moveToFirst()) cursor.getString(0)
+          else null
+        }
+      }
+    } catch (e: Exception) {
+      Log.e("MedHora", "Erro ao ler configuracao", e)
+      null
+    }
+  }
+
+  private fun medHoraData(timestamp: Long): String {
+    return java.text.SimpleDateFormat(
+      "yyyy-MM-dd",
+      java.util.Locale.US
+    ).format(java.util.Date(timestamp))
+  }
+
+  private fun medHoraReforcoPermitido(): Boolean {
+    val principal = medHoraLerConfiguracao(
+      "@medhora_notificacoes_ativas"
+    )
+
+    val reforco = medHoraLerConfiguracao(
+      "@medhora_reforco_ativo"
+    )
+
+    return principal != "false" && reforco == "true"
+  }
+
+  private fun medHoraProgramarReforco(identifier: String) {
+    try {
+      if (!identifier.startsWith("medhora:")) return
+
+      if (!medHoraReforcoPermitido()) return
+
+      if (medHoraMedicamentoTomado(identifier)) return
+
+      val valor = medHoraLerConfiguracao(
+        "@medhora_reforco_intervalo"
+      )?.toIntOrNull()
+
+      val intervalo = when (valor) {
+        10, 20, 30 -> valor
+        else -> 10
+      }
+
+      val agora = System.currentTimeMillis()
+      val proximo = agora + intervalo * 60000L
+
+      val dataHoje = medHoraData(agora)
+
+      if (medHoraData(proximo) != dataHoje) return
+
+      val idReforco =
+        "medhora-reforco:" + dataHoje + ":" + identifier
+
+      setupAlarm(
+        proximo,
+        NotificationsService.createNotificationTrigger(
+          context,
+          idReforco
+        ),
+        false
+      )
+
+      Log.i(
+        "MedHora",
+        "Reforco programado para " + intervalo + " minutos"
+      )
+
+    } catch (e: Exception) {
+      Log.e("MedHora", "Erro ao programar reforco", e)
+    }
+  }
+
+  private fun medHoraDispararReforco(identifier: String) {
+    try {
+      val partes = identifier.split(":", limit = 3)
+
+      if (partes.size != 3) return
+
+      val data = partes[1]
+      val idOriginal = partes[2]
+
+      if (data != medHoraData(System.currentTimeMillis())) {
+        Log.i("MedHora", "Reforco encerrado: data anterior")
+        return
+      }
+
+      if (!medHoraReforcoPermitido()) {
+        Log.i("MedHora", "Reforco desativado")
+        return
+      }
+
+      val pedido = getScheduledNotification(idOriginal)
+        ?: return
+
+      if (medHoraMedicamentoTomado(idOriginal)) {
+        Log.i("MedHora", "Reforco encerrado: medicamento tomado")
+        return
+      }
+
+      NotificationsService.receive(
+        context,
+        Notification(pedido)
+      )
+
+      Log.i("MedHora", "Notificacao de reforco disparada")
+
+      medHoraProgramarReforco(idOriginal)
+
+    } catch (e: Exception) {
+      Log.e("MedHora", "Erro ao disparar reforco", e)
+    }
+  }
+
+`;
+
+  const pontoInsercao = "  private fun setupAlarm(";
+
+  if (!codigo.includes(pontoInsercao)) {
+    throw new Error(
+      "MedHora V3: ponto de insercao nao encontrado."
+    );
+  }
+
+  codigo = codigo.replace(
+    pontoInsercao,
+    funcoes + pontoInsercao
+  );
+
+  console.log(
+    "MedHora: plugin V3 de reforco aplicado."
+  );
+
+  return codigo;
+}

@@ -192,3 +192,49 @@ export async function definirNotificacoesAtivas(
 
   return sincronizarLembretes();
 }
+
+const CHAVE_REFORCO_ATIVO = "@medhora_reforco_ativo";
+const CHAVE_REFORCO_INTERVALO = "@medhora_reforco_intervalo";
+
+export type IntervaloReforco = 10 | 20 | 30;
+
+export async function obterConfiguracaoReforco(): Promise<{
+  ativo: boolean;
+  intervalo: IntervaloReforco;
+}> {
+  const ativo = await AsyncStorage.getItem(
+    CHAVE_REFORCO_ATIVO
+  );
+
+  const valor = Number(
+    await AsyncStorage.getItem(CHAVE_REFORCO_INTERVALO)
+  );
+
+  const intervalo: IntervaloReforco =
+    valor === 10 || valor === 20 || valor === 30
+      ? valor
+      : 10;
+
+  return {
+    ativo: ativo === "true",
+    intervalo,
+  };
+}
+
+export async function definirReforcoAtivo(
+  ativo: boolean
+): Promise<void> {
+  await AsyncStorage.setItem(
+    CHAVE_REFORCO_ATIVO,
+    String(ativo)
+  );
+}
+
+export async function definirIntervaloReforco(
+  intervalo: IntervaloReforco
+): Promise<void> {
+  await AsyncStorage.setItem(
+    CHAVE_REFORCO_INTERVALO,
+    String(intervalo)
+  );
+}

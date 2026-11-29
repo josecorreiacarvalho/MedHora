@@ -13,136 +13,318 @@ import {
   definirNotificacoesAtivas,
   notificacoesAtivas,
   sincronizarLembretes,
+  obterConfiguracaoReforco,
+  definirReforcoAtivo,
+  definirIntervaloReforco,
+  type IntervaloReforco,
 } from "../../notificacoes";
 
 export default function SettingsScreen() {
   const [ativas, setAtivas] = useState(true);
   const [ocupado, setOcupado] = useState(false);
+  const [reforco, setReforco] = useState(false);
+  const [intervalo, setIntervalo] =
+    useState<IntervaloReforco>(10);
 
   useEffect(() => {
     (async () => {
       try {
         const valor = await notificacoesAtivas();
+        const configuracao = await obterConfiguracaoReforco();
+
         setAtivas(valor);
+        setReforco(configuracao.ativo);
+        setIntervalo(configuracao.intervalo);
+
         if (valor) await sincronizarLembretes();
       } catch {
-        Alert.alert("Notificações", "Não foi possível verificar os lembretes.");
+        Alert.alert(
+          "Notificações",
+          "Não foi possível verificar os lembretes.",
+        );
       }
     })();
   }, []);
 
   async function alternarNotificacoes(valor: boolean) {
     setOcupado(true);
+
     try {
-      const autorizado = await definirNotificacoesAtivas(valor);
+      const autorizado =
+        await definirNotificacoesAtivas(valor);
+
       setAtivas(valor);
-      if (valor && !autorizado)
+
+      if (valor && !autorizado) {
         Alert.alert(
           "Permissão necessária",
           "Autorize as notificações do MedHora nas configurações do Android.",
         );
+      }
     } catch {
-      Alert.alert("Erro", "Não foi possível atualizar os lembretes.");
+      Alert.alert(
+        "Erro",
+        "Não foi possível atualizar os lembretes.",
+      );
     } finally {
       setOcupado(false);
     }
   }
 
+  async function alternarReforco(valor: boolean) {
+    setOcupado(true);
+
+    try {
+      await definirReforcoAtivo(valor);
+      setReforco(valor);
+    } catch {
+      Alert.alert(
+        "Erro",
+        "Não foi possível atualizar o reforço.",
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function alterarIntervalo(
+    valor: IntervaloReforco,
+  ) {
+    setOcupado(true);
+
+    try {
+      await definirIntervaloReforco(valor);
+      setIntervalo(valor);
+    } catch {
+      Alert.alert(
+        "Erro",
+        "Não foi possível alterar o intervalo.",
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  function renderInterruptor(
+    ligado: boolean,
+    acao: () => void,
+    desabilitado: boolean,
+    rotulo: string,
+  ) {
+    return (
+      <Pressable
+        onPress={acao}
+        disabled={desabilitado}
+        accessibilityRole="switch"
+        accessibilityLabel={rotulo}
+        accessibilityState={{
+          checked: ligado,
+          disabled: desabilitado,
+        }}
+        style={[
+          styles.interruptor,
+          {
+            backgroundColor: ligado
+              ? "#166534"
+              : "#7F1D1D",
+            borderColor: ligado
+              ? "#4ADE80"
+              : "#F87171",
+            opacity: desabilitado ? 0.5 : 1,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.interruptorCirculo,
+            {
+              alignSelf: ligado
+                ? "flex-end"
+                : "flex-start",
+            },
+          ]}
+        >
+          <Ionicons
+            name={ligado ? "checkmark" : "close"}
+            size={20}
+            color={ligado ? "#166534" : "#991B1B"}
+          />
+        </View>
+      </Pressable>
+    );
+  }
+
+  function renderEstado(ligado: boolean) {
+    return (
+      <View style={styles.linhaEstado}>
+        <View
+          style={[
+            styles.pontoEstado,
+            {
+              backgroundColor: ligado
+                ? "#22C55E"
+                : "#F87171",
+            },
+          ]}
+        />
+
+        <Text
+          style={[
+            styles.textoEstado,
+            {
+              color: ligado ? "#86EFAC" : "#FCA5A5",
+            },
+          ]}
+        >
+          {ligado ? "Ligado" : "Desligado"}
+        </Text>
+      </View>
+    );
+  }
+
+  const reforcoLigado = ativas && reforco;
+
   return (
     <View style={styles.container}>
       <View style={styles.topo}>
         <Text style={styles.titulo}>⚙️ Ajustes</Text>
-        <Text style={styles.subtitulo}>Informações sobre o MedHora</Text>
+
+        <Text style={styles.subtitulo}>
+          Informações sobre o MedHora
+        </Text>
       </View>
 
-      <ScrollView
-        style={styles.conteudo}
-        contentContainerStyle={styles.conteudoInterno}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Card 1: notificações */}
+<View style={[styles.conteudo, styles.conteudoInterno]}>
+        {/* Card 1: notificações principais */}
+
         <View style={styles.cartaoNotificacoes}>
           <View style={styles.linhaNotificacoes}>
             <View style={styles.textoNotificacoes}>
               <Text style={styles.tituloNotificacoes}>
                 🔔 Lembretes de medicamentos
               </Text>
+
               <Text style={styles.descricaoNotificacoes}>
-                Ativar ou desativar avisos nos horários cadastrados
+                Ativar avisos nos horários cadastrados
               </Text>
-              <View style={styles.linhaEstado}>
-                <View
-                  style={[
-                    styles.pontoEstado,
-                    { backgroundColor: ativas ? "#22C55E" : "#F87171" },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.textoEstado,
-                    { color: ativas ? "#86EFAC" : "#FCA5A5" },
-                  ]}
-                >
-                  {ativas ? "Ligado" : "Desligado"}
-                </Text>
-              </View>
+
+              {renderEstado(ativas)}
             </View>
-            <Pressable
-              onPress={() => alternarNotificacoes(!ativas)}
-              disabled={ocupado}
-              accessibilityRole="switch"
-              accessibilityState={{
-                checked: ativas,
-                disabled: ocupado,
-              }}
-              accessibilityLabel="Ativar ou desativar notificações"
-              style={[
-                styles.interruptor,
-                {
-                  backgroundColor: ativas ? "#166534" : "#7F1D1D",
-                  borderColor: ativas ? "#4ADE80" : "#F87171",
-                  opacity: ocupado ? 0.5 : 1,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.interruptorCirculo,
-                  {
-                    alignSelf: ativas ? "flex-end" : "flex-start",
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={ativas ? "checkmark" : "close"}
-                  size={20}
-                  color={ativas ? "#166534" : "#991B1B"}
-                />
-              </View>
-            </Pressable>
+
+            {renderInterruptor(
+              ativas,
+              () => alternarNotificacoes(!ativas),
+              ocupado,
+              "Ativar ou desativar notificações",
+            )}
           </View>
         </View>
 
-        {/* Card 2: informações do aplicativo */}
+        {/* Card 2: reforço de notificações */}
+
+        <View style={styles.cartaoNotificacoes}>
+          <View style={styles.linhaNotificacoes}>
+            <View style={styles.textoNotificacoes}>
+              <Text style={styles.tituloNotificacoes}>
+                🔔 Reforço de notificações
+              </Text>
+
+              <Text style={styles.descricaoNotificacoes}>
+                Avisar até marcar como tomado
+              </Text>
+
+              {renderEstado(reforcoLigado)}
+            </View>
+
+            {renderInterruptor(
+              reforcoLigado,
+              () => alternarReforco(!reforco),
+              ocupado || !ativas,
+              "Ativar ou desativar reforço",
+            )}
+          </View>
+
+          <View style={styles.separador} />
+
+          <Text style={styles.tituloIntervalo}>
+            Repetir lembrete a cada:
+          </Text>
+
+          <View style={styles.linhaIntervalos}>
+            {([10, 20, 30] as IntervaloReforco[]).map(
+              (minutos) => {
+                const selecionado =
+                  intervalo === minutos;
+
+                return (
+                  <Pressable
+                    key={minutos}
+                    disabled={!reforcoLigado || ocupado}
+                    onPress={() =>
+                      alterarIntervalo(minutos)
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: selecionado,
+                      disabled:
+                        !reforcoLigado || ocupado,
+                    }}
+                    style={[
+                      styles.botaoIntervalo,
+                      selecionado &&
+                        styles.botaoIntervaloAtivo,
+                      !reforcoLigado &&
+                        styles.botaoDesativado,
+                    ]}
+                  >
+                    <Text style={styles.textoIntervalo}>
+                      {minutos} min
+                    </Text>
+                  </Pressable>
+                );
+              },
+            )}
+          </View>
+
+        </View>
+
+        {/* Card 3: informações compactas */}
+
         <View style={styles.cartao}>
           <View style={styles.iconeFundo}>
-            <Ionicons name="medical-outline" size={36} color="#93C5FD" />
+            <Ionicons
+              name="medical-outline"
+              size={30}
+              color="#93C5FD"
+            />
           </View>
-          <Text style={styles.nomeApp}>MedHora</Text>
-          <Text style={styles.descricao}>
-            Seu companheiro para lembrar dos medicamentos
-          </Text>
-          <View style={styles.versaoFundo}>
-            <Text style={styles.versao}>Versão 2.1</Text>
+
+          <View style={styles.dadosApp}>
+            <Text style={styles.nomeApp}>MedHora</Text>
+
+            <Text style={styles.descricao}>
+              Seu companheiro para lembrar dos medicamentos
+            </Text>
+
+            <View style={styles.versaoFundo}>
+              <Text style={styles.versao}>
+                Versão 2.1
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Card 3: desenvolvimento */}
+        {/* Card 4: desenvolvimento */}
+
         <View style={styles.cartaoDesenvolvimento}>
           <View style={styles.dadosDesenvolvedor}>
-            <Text style={styles.secao}>Desenvolvido por</Text>
+            <Text style={styles.secao}>
+              Desenvolvido por
+            </Text>
 
-            <Text style={styles.creditos}>José C Carvalho</Text>
+            <Text style={styles.creditos}>
+              José C Carvalho
+            </Text>
 
             <Image
               source={require("../../assets/images/rubrica-dark.png")}
@@ -157,10 +339,11 @@ export default function SettingsScreen() {
             resizeMode="cover"
           />
         </View>
-      </ScrollView>
+      </View>
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -170,7 +353,7 @@ const styles = StyleSheet.create({
   topo: {
     paddingTop: 50,
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 0,
   },
 
   titulo: {
@@ -188,9 +371,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
-  conteudo: {
-    flex: 1,
-  },
+conteudo: {
+  flex: 1,
+  marginBottom: 1
+},
 
   conteudoInterno: {
     paddingHorizontal: 10,
@@ -203,8 +387,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#BBF7D0",
     borderRadius: 18,
-    padding: 20,
-    marginBottom: 14,
+    padding: 16,
+    marginBottom: 12,
   },
 
   linhaNotificacoes: {
@@ -227,7 +411,7 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_400Regular",
     color: "#CBD5E1",
     fontSize: 13,
-    marginTop: 7,
+    marginTop: 5,
     lineHeight: 19,
   },
 
@@ -235,7 +419,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    marginTop: 11,
+    marginTop: 8,
   },
 
   pontoEstado: {
@@ -268,53 +452,109 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
+  separador: {
+    height: 1,
+    backgroundColor: "#64748B",
+    marginVertical: 1,
+  },
+
+tituloIntervalo: {
+  fontFamily: "Poppins_500Medium",
+  color: "#FFFFFF",
+  fontSize: 12,
+  marginBottom: 5,
+},
+
+  linhaIntervalos: {
+    flexDirection: "row",
+    gap: 8,
+  },
+
+botaoIntervalo: {
+  flex: 1,
+  backgroundColor: "rgba(17, 24, 39, 0.45)",
+  borderWidth: 1,
+  borderColor: "#64748B",
+  borderRadius: 10,
+  paddingVertical: 7,
+  alignItems: "center",
+},
+
+  botaoIntervaloAtivo: {
+    backgroundColor: "rgba(37, 99, 235, 0.85)",
+    borderColor: "#93C5FD",
+  },
+
+  botaoDesativado: {
+    opacity: 0.4,
+  },
+
+  textoIntervalo: {
+    fontFamily: "Poppins_600SemiBold",
+    color: "#FFFFFF",
+    fontSize: 14,
+  },
+
+  descricaoReforco: {
+    fontFamily: "Poppins_400Regular",
+    color: "#CBD5E1",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 10,
+  },
+
   cartao: {
     backgroundColor: "rgba(31, 41, 55, 0.70)",
     borderWidth: 1,
     borderColor: "#BBF7D0",
     borderRadius: 18,
-    padding: 22,
+    padding: 12,
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 14,
+    gap: 12,
+    marginBottom: 12,
   },
 
   iconeFundo: {
     backgroundColor: "rgba(30, 58, 138, 0.70)",
-    width: 72,
-    height: 72,
-    borderRadius: 20,
+    width: 54,
+    height: 54,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 14,
+  },
+
+  dadosApp: {
+    flex: 1,
   },
 
   nomeApp: {
     fontFamily: "Poppins_700Bold",
     color: "#FFFFFF",
-    fontSize: 26,
+    fontSize: 20,
   },
 
   descricao: {
     fontFamily: "Poppins_400Regular",
     color: "#CBD5E1",
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: "center",
-    marginTop: 8,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 2,
   },
 
   versaoFundo: {
     backgroundColor: "rgba(17, 24, 39, 0.45)",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    marginTop: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    marginTop: 5,
+    alignSelf: "flex-start",
   },
 
   versao: {
     fontFamily: "Poppins_600SemiBold",
     color: "#D1D5DB",
-    fontSize: 13,
+    fontSize: 11,
   },
 
   cartaoDesenvolvimento: {
