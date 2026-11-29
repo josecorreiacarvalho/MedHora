@@ -2,7 +2,7 @@
   "expo": {
     "name": "MedHora",
     "slug": "MedHora",
-    "version": "1.0.0",
+    "version": "2.1",
     "orientation": "portrait",
     "icon": "./assets/images/medhora.png",
     "scheme": "medhora",
@@ -28,7 +28,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#D8D3CC",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/medhora.png",
           "imageWidth": 150
         }
