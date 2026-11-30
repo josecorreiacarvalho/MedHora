@@ -24,7 +24,7 @@ export default function SettingsScreen() {
   const [ocupado, setOcupado] = useState(false);
   const [reforco, setReforco] = useState(false);
   const [intervalo, setIntervalo] =
-    useState<IntervaloReforco>(10);
+    useState<IntervaloReforco>(15);
 
   useEffect(() => {
     (async () => {
@@ -251,7 +251,7 @@ export default function SettingsScreen() {
           </Text>
 
           <View style={styles.linhaIntervalos}>
-            {([10, 20, 30] as IntervaloReforco[]).map(
+            {([15, 30, 60] as IntervaloReforco[]).map(
               (minutos) => {
                 const selecionado =
                   intervalo === minutos;
