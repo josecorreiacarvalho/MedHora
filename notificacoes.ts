@@ -119,15 +119,15 @@ export async function definirNotificacoesAtivas(ativas: boolean): Promise<boolea
 const CHAVE_REFORCO_ATIVO = "@medhora_reforco_ativo";
 const CHAVE_REFORCO_INTERVALO = "@medhora_reforco_intervalo";
 
-export type IntervaloReforco = 15 | 30 | 60;
+export type IntervaloReforco = 10;
 
 export async function obterConfiguracaoReforco(): Promise<{
   ativo: boolean;
   intervalo: IntervaloReforco;
 }> {
   const ativo = await AsyncStorage.getItem(CHAVE_REFORCO_ATIVO);
-  const valor = Number(await AsyncStorage.getItem(CHAVE_REFORCO_INTERVALO));
-  const intervalo: IntervaloReforco = valor === 15 || valor === 30 || valor === 60 ? valor : 15;
+
+  const intervalo: IntervaloReforco = 10;
   return { ativo: ativo === "true", intervalo };
 }
 

@@ -31,8 +31,8 @@ module.exports = function withMedHoraNotifications(config) {
       let codigo = fs.readFileSync(arquivo, "utf8");
       codigo = codigo.replace(/\r\n/g, "\n");
 
-      if (codigo.includes("// MEDHORA_NOTIFICATIONS_PATCH_V4")) {
-        console.log("MedHora: plugin V4 já aplicado.");
+      if (codigo.includes("// MEDHORA_NOTIFICATIONS_PATCH_V5")) {
+        console.log("MedHora: plugin V5 já aplicado.");
         return config;
       }
 
@@ -66,14 +66,14 @@ module.exports = function withMedHoraNotifications(config) {
 
       if (!codigo.includes(inicio)) {
         throw new Error(
-          "MedHora V4: método triggerNotification não encontrado.",
+          "MedHora V5: método triggerNotification não encontrado.",
         );
       }
 
       codigo = codigo.replace(
         inicio,
         `${inicio}
-    // MEDHORA_NOTIFICATIONS_PATCH_V4
+    // MEDHORA_NOTIFICATIONS_PATCH_V5
 
     if (identifier.startsWith("medhora-reforco:")) {
       medHoraDispararReforco(identifier)
@@ -107,7 +107,7 @@ module.exports = function withMedHoraNotifications(config) {
 
       if (!codigo.includes(original)) {
         throw new Error(
-          "MedHora V4: trecho original de notificações não encontrado.",
+          "MedHora V5: trecho original de notificações não encontrado.",
         );
       }
 
@@ -213,14 +213,7 @@ module.exports = function withMedHoraNotifications(config) {
   }
 
   private fun medHoraIntervaloReforco(): Int {
-    val valor = medHoraLerConfiguracao(
-      "@medhora_reforco_intervalo"
-    )?.toIntOrNull()
-
-    return when (valor) {
-      15, 30, 60 -> valor
-      else -> 15
-    }
+    return 10
   }
 
   private fun medHoraProgramarReforco(identifier: String) {
@@ -314,9 +307,20 @@ module.exports = function withMedHoraNotifications(config) {
         return
       }
 
+      val idNotificacao =
+        "medhora-aviso:" +
+        java.util.UUID.randomUUID().toString()
+
+      val novoPedido =
+        expo.modules.notifications.notifications.model.NotificationRequest(
+          idNotificacao,
+          pedido.content,
+          pedido.trigger
+        )
+
       NotificationsService.receive(
         context,
-        Notification(pedido)
+        Notification(novoPedido)
       )
 
       Log.i("MedHora", "Notificacao de reforco disparada")
@@ -334,7 +338,7 @@ module.exports = function withMedHoraNotifications(config) {
 
       if (!codigo.includes(pontoInsercao)) {
         throw new Error(
-          "MedHora V4: ponto de inserção não encontrado.",
+          "MedHora V5: ponto de inserção não encontrado.",
         );
       }
 
@@ -346,7 +350,7 @@ module.exports = function withMedHoraNotifications(config) {
       fs.writeFileSync(arquivo, codigo, "utf8");
 
       console.log(
-        "MedHora: plugin V4 aplicado com sucesso.",
+        "MedHora: plugin V5 aplicado com sucesso.",
       );
 
       return config;

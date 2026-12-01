@@ -15,16 +15,13 @@ import {
   sincronizarLembretes,
   obterConfiguracaoReforco,
   definirReforcoAtivo,
-  definirIntervaloReforco,
-  type IntervaloReforco,
 } from "../../notificacoes";
 
 export default function SettingsScreen() {
   const [ativas, setAtivas] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [reforco, setReforco] = useState(false);
-  const [intervalo, setIntervalo] =
-    useState<IntervaloReforco>(15);
+
 
   useEffect(() => {
     (async () => {
@@ -34,7 +31,6 @@ export default function SettingsScreen() {
 
         setAtivas(valor);
         setReforco(configuracao.ativo);
-        setIntervalo(configuracao.intervalo);
 
         if (valor) await sincronizarLembretes();
       } catch {
@@ -81,24 +77,6 @@ export default function SettingsScreen() {
       Alert.alert(
         "Erro",
         "Não foi possível atualizar o reforço.",
-      );
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  async function alterarIntervalo(
-    valor: IntervaloReforco,
-  ) {
-    setOcupado(true);
-
-    try {
-      await definirIntervaloReforco(valor);
-      setIntervalo(valor);
-    } catch {
-      Alert.alert(
-        "Erro",
-        "Não foi possível alterar o intervalo.",
       );
     } finally {
       setOcupado(false);
@@ -230,7 +208,7 @@ export default function SettingsScreen() {
               </Text>
 
               <Text style={styles.descricaoNotificacoes}>
-                Avisar até marcar como tomado
+                Avisar a cada 10 minutos até marcar como tomado
               </Text>
 
               {renderEstado(reforcoLigado)}
@@ -241,48 +219,6 @@ export default function SettingsScreen() {
               () => alternarReforco(!reforco),
               ocupado || !ativas,
               "Ativar ou desativar reforço",
-            )}
-          </View>
-
-          <View style={styles.separador} />
-
-          <Text style={styles.tituloIntervalo}>
-            Repetir lembrete a cada:
-          </Text>
-
-          <View style={styles.linhaIntervalos}>
-            {([15, 30, 60] as IntervaloReforco[]).map(
-              (minutos) => {
-                const selecionado =
-                  intervalo === minutos;
-
-                return (
-                  <Pressable
-                    key={minutos}
-                    disabled={!reforcoLigado || ocupado}
-                    onPress={() =>
-                      alterarIntervalo(minutos)
-                    }
-                    accessibilityRole="button"
-                    accessibilityState={{
-                      selected: selecionado,
-                      disabled:
-                        !reforcoLigado || ocupado,
-                    }}
-                    style={[
-                      styles.botaoIntervalo,
-                      selecionado &&
-                        styles.botaoIntervaloAtivo,
-                      !reforcoLigado &&
-                        styles.botaoDesativado,
-                    ]}
-                  >
-                    <Text style={styles.textoIntervalo}>
-                      {minutos} min
-                    </Text>
-                  </Pressable>
-                );
-              },
             )}
           </View>
 
