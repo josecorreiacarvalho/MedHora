@@ -1,7 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 type Medicamento = {
   id?: string;
@@ -35,38 +42,59 @@ export default function HomeScreen() {
   const [medicamentosTomados, setMedicamentosTomados] = useState<string[]>([]);
   const [dataAtual, setDataAtual] = useState(new Date());
 
-  const dataHoje = [
-    dataAtual.getFullYear(),
-    String(dataAtual.getMonth() + 1).padStart(2, "0"),
-    String(dataAtual.getDate()).padStart(2, "0"),
-  ].join("-");
-  const chaveTomadosHoje = `@medhora_tomados_${dataHoje}`;
-
   useFocusEffect(
     useCallback(() => {
-      setDataAtual(new Date());
-      listaRef.current?.scrollTo({ y: 0, animated: false });
+      let ativo = true;
+      let versao = 0;
+
       const carregarDados = async () => {
+        const tentativa = ++versao;
+
         try {
+          const agora = new Date();
+
+          const hoje = [
+            agora.getFullYear(),
+            String(agora.getMonth() + 1).padStart(2, "0"),
+            String(agora.getDate()).padStart(2, "0"),
+          ].join("-");
+
           const [dadosMedicamentos, dadosTomados] = await Promise.all([
             AsyncStorage.getItem("@medhora_medicamentos"),
-            AsyncStorage.getItem(
-              `@medhora_tomados_${[
-                new Date().getFullYear(),
-                String(new Date().getMonth() + 1).padStart(2, "0"),
-                String(new Date().getDate()).padStart(2, "0"),
-              ].join("-")}`,
-            ),
+            AsyncStorage.getItem(`@medhora_tomados_${hoje}`),
           ]);
+
+          if (!ativo || tentativa !== versao) return;
+
+          setDataAtual(agora);
+
           setMedicamentos(
             dadosMedicamentos ? JSON.parse(dadosMedicamentos) : [],
           );
+
           setMedicamentosTomados(dadosTomados ? JSON.parse(dadosTomados) : []);
         } catch (erro) {
           console.log("Erro ao carregar dados da Home:", erro);
         }
       };
+
+      listaRef.current?.scrollTo({
+        y: 0,
+        animated: false,
+      });
+
       carregarDados();
+
+      const assinatura = AppState.addEventListener("change", (estado) => {
+        if (estado === "active") {
+          carregarDados();
+        }
+      });
+
+      return () => {
+        ativo = false;
+        assinatura.remove();
+      };
     }, []),
   );
 
@@ -75,16 +103,33 @@ export default function HomeScreen() {
     medicamentosTomados.includes(medicamento.nome);
 
   const alternarTomado = async (medicamento: Medicamento) => {
-    const id = identificarMedicamento(medicamento);
-    const marcado = foiTomado(medicamento);
-    // Remove também o identificador antigo por nome, caso exista.
-    const novaLista = marcado
-      ? medicamentosTomados.filter(
-          (item) => item !== id && item !== medicamento.nome,
-        )
-      : [...medicamentosTomados, id];
     try {
-      await AsyncStorage.setItem(chaveTomadosHoje, JSON.stringify(novaLista));
+      const agora = new Date();
+
+      const hoje = [
+        agora.getFullYear(),
+        String(agora.getMonth() + 1).padStart(2, "0"),
+        String(agora.getDate()).padStart(2, "0"),
+      ].join("-");
+
+      const chave = `@medhora_tomados_${hoje}`;
+
+      const dados = await AsyncStorage.getItem(chave);
+
+      const tomados: string[] = dados ? JSON.parse(dados) : [];
+
+      const id = identificarMedicamento(medicamento);
+
+      const marcado =
+        tomados.includes(id) || tomados.includes(medicamento.nome);
+
+      const novaLista = marcado
+        ? tomados.filter((item) => item !== id && item !== medicamento.nome)
+        : [...tomados, id];
+
+      await AsyncStorage.setItem(chave, JSON.stringify(novaLista));
+
+      setDataAtual(agora);
       setMedicamentosTomados(novaLista);
     } catch (erro) {
       console.log("Erro ao salvar medicamento tomado:", erro);
